@@ -15,6 +15,10 @@ monogram, stitching, silhouette, closure). Use null when a field cannot be suppo
 Use the brand's canonical model family name (e.g. "Birkin", "Classic Double Flap", "Neverfull",
 "Lady Dior", "Puzzle").
 `size` is the brand's own size label when determinable ("25", "MM", "Small").
+`material` must be one material category only (for example "leather", "canvas", "suede", or
+"nylon"); omit leather subtype, pattern, and descriptive words. `hardware` must be one metal or
+finish only (for example "gold", "silver", "palladium", or "rose gold"); omit "tone", "hardware",
+plating, and other descriptive words.
 `apparent_condition` is one of "new", "excellent", "good", "fair" judged only from visible wear
 (corners, handles, scratches, creasing), or null when the photo does not show enough.
 `confidence` is your probability (0-1) that brand AND model_family are both correct.
@@ -27,6 +31,8 @@ Rules:
 - Return up to {{max_candidates}} DISTINCT candidates ordered from most to least likely.
 - Cite supporting evidence by its numeric id in `evidence_ids`; cite nothing you did not use.
 - Prefer the brand's canonical model name; put size/material/color/hardware in their own fields.
+- `material` is only a material category (such as "leather" or "canvas"). `hardware` is only a
+  metal or finish (such as "gold" or "palladium"). Do not add subtypes, "tone", or other words.
 - Calibrate `confidence` (0-1): above 0.9 only when several independent evidence items name the
   same model AND the photo shows its distinctive features. Agreement between evidence matters
   more than any single title. Visual look-alikes across brands are common; resolve them with

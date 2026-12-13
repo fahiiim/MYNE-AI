@@ -1,4 +1,4 @@
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from myne.domain.models import Condition, MarketSegment
 from myne.domain.text import contains_phrase, normalize_text
@@ -14,7 +14,7 @@ _CONDITION_RULES: tuple[tuple[Condition, tuple[str, ...]], ...] = (
 RESALE_HOSTS = frozenset(
     {
         "fashionphile.com", "therealreal.com", "vestiairecollective.com", "rebag.com",
-        "1stdibs.com", "ebay.com", "poshmark.com", "yoogiscloset.com", "theluxurycloset.com",
+        "1stdibs.com", "poshmark.com", "yoogiscloset.com", "theluxurycloset.com",
         "madisonavenuecouture.com", "priveporter.com", "luxurypromise.com",
         "bagista.co.uk", "cosette.com.au", "reebonz.com", "brandoff.com", "luxedh.com",
         "designervault.com", "lxrandco.com", "whatgoesaroundnyc.com", "sothebys.com",
@@ -53,6 +53,43 @@ def host_in(url: str | None, hosts: frozenset[str]) -> bool:
         return False
     host = (urlsplit(url).hostname or "").lower()
     return any(host == h or host.endswith(f".{h}") for h in hosts)
+
+
+def merchant_url(url: str | None) -> str | None:
+    """Return a direct merchant URL, unwrapping search redirects when possible."""
+    candidate = (url or "").strip()
+    for _ in range(3):
+        try:
+            parsed = urlsplit(candidate)
+        except ValueError:
+            return None
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            return None
+        host = parsed.hostname.lower().rstrip(".")
+        labels = host.split(".")
+        if any(label == "ebay" for label in labels):
+            return None
+        if any(
+            label in {"google", "googleusercontent", "googleadservices", "serpapi"}
+            for label in labels
+        ):
+            query = parse_qs(parsed.query)
+            redirect = next(
+                (value for key in ("url", "q", "adurl") for value in query.get(key, [])),
+                None,
+            )
+            if not redirect:
+                return None
+            candidate = redirect
+            continue
+        return candidate
+    return None
+
+
+def is_excluded_merchant(*, seller: str | None, url: str | None) -> bool:
+    if merchant_url(url) is None:
+        return True
+    return "ebay" in normalize_text(seller or "").split()
 
 
 def is_resale_venue(*, seller: str | None, url: str | None) -> bool:

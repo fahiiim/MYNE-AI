@@ -30,8 +30,6 @@ from myne.services.pricing.history_sources import (
 )
 from myne.services.pricing.service import MarketPriceService, PricingPolicy
 from myne.services.pricing.sources import (
-    EbayListingsSource,
-    GoogleShoppingSource,
     PriceSource,
     SerperShoppingSource,
 )
@@ -164,8 +162,6 @@ def _build_price_sources(
     serper: SerperClient | None,
 ) -> list[PriceSource]:
     sources: list[PriceSource] = []
-    if serpapi is not None:
-        sources += [GoogleShoppingSource(serpapi), EbayListingsSource(serpapi)]
     if serper is not None:
         sources += [
             SerperShoppingSource(serper),
