@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 from myne.core.cache import TTLCache
 from myne.core.errors import MyneError
-from myne.domain.market import classify_listing
+from myne.domain.market import classify_listing, is_excluded_merchant, merchant_url
 from myne.domain.matching import ListingMatcher
 from myne.domain.models import (
     BagIdentity,
@@ -182,6 +182,13 @@ class MarketPriceService:
         observations: list[PriceObservation] = []
 
         for item in raw:
+            url = merchant_url(item.url)
+            if (
+                url is None
+                or item.source.casefold() == "ebay"
+                or is_excluded_merchant(seller=item.seller, url=url)
+            ):
+                continue
             match = MatchQuality.EXACT if item.prematched else matcher.evaluate(item.title)
             if match is None:
                 continue
@@ -197,7 +204,7 @@ class MarketPriceService:
                 unconvertible.add(item.price.currency)
                 continue
 
-            dedupe_key = (item.url or f"{item.source}:{item.title}", item.observed_on.isoformat())
+            dedupe_key = (url, item.observed_on.isoformat())
             if dedupe_key in seen:
                 continue
             seen.add(dedupe_key)
@@ -205,7 +212,7 @@ class MarketPriceService:
             segment, condition = classify_listing(
                 condition_hint=item.condition_hint,
                 seller=item.seller,
-                url=item.url,
+                url=url,
                 segment_hint=item.segment_hint,
             )
             observations.append(
@@ -216,7 +223,7 @@ class MarketPriceService:
                     condition=condition,
                     match=match,
                     title=item.title,
-                    url=item.url,
+                    url=url,
                     original_price=item.price,
                     amount=quantize(amount),
                     observed_on=item.observed_on,

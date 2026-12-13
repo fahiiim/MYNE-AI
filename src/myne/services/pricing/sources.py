@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
 
+from myne.domain.market import is_excluded_merchant, merchant_url
 from myne.domain.models import BagIdentity, MarketSegment, Money
-from myne.integrations.serpapi import SerpApiClient
 from myne.integrations.serper import SerperClient
 from myne.integrations.types import MarketListing
 from myne.services.pricing.window import DateWindow
@@ -52,29 +52,8 @@ def live_prices(source: str, listings: Iterable[MarketListing], today: date) -> 
         )
         for listing in listings
         if (price := listing.price) is not None
+        and not is_excluded_merchant(seller=listing.seller, url=merchant_url(listing.url))
     ]
-
-
-class GoogleShoppingSource:
-    name = "google_shopping"
-
-    def __init__(self, serpapi: SerpApiClient) -> None:
-        self._serpapi = serpapi
-
-    async def collect(self, query: PriceQuery) -> list[RawPrice]:
-        listings = await self._serpapi.google_shopping(query.search_query)
-        return live_prices(self.name, listings, query.today)
-
-
-class EbayListingsSource:
-    name = "ebay"
-
-    def __init__(self, serpapi: SerpApiClient) -> None:
-        self._serpapi = serpapi
-
-    async def collect(self, query: PriceQuery) -> list[RawPrice]:
-        listings = await self._serpapi.ebay(query.search_query)
-        return live_prices(self.name, listings, query.today)
 
 
 class SerperShoppingSource:
