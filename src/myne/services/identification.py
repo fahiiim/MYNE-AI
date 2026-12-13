@@ -13,6 +13,7 @@ from myne.ai.llm import StructuredLLM
 from myne.ai.schemas import CandidateRanking, RankedCandidate
 from myne.core.errors import MyneError
 from myne.domain.brands import brand_aliases
+from myne.domain.market import is_excluded_merchant, merchant_url
 from myne.domain.models import (
     BagAttributes,
     BagCandidate,
@@ -163,11 +164,12 @@ class BagIdentifier:
             for name, score in detection.entities
             if score >= _MIN_ENTITY_SCORE
         ]
-        evidence += [
-            Evidence(source=EvidenceSource.VISION_PAGE, title=page.title, url=page.url)
-            for page in detection.pages[: self._policy.max_vision_pages]
-            if page.title
-        ]
+        for page in detection.pages[: self._policy.max_vision_pages]:
+            url = merchant_url(page.url)
+            if page.title and not is_excluded_merchant(seller=None, url=url):
+                evidence.append(
+                    Evidence(source=EvidenceSource.VISION_PAGE, title=page.title, url=url)
+                )
         return evidence
 
     async def _lens_matches(
@@ -261,9 +263,8 @@ class BagIdentifier:
             estimated_eur = _estimate_eur(identity, lens_offers)
             color_source = identity.color or attributes.color or ""
             colors = [c.strip() for c in color_source.split("/") if c.strip()]
-            construction = (
-                identity.construction
-                or (attributes.distinctive_features[0] if attributes.distinctive_features else None)
+            construction = identity.construction or (
+                attributes.distinctive_features[0] if attributes.distinctive_features else None
             )
             detected_year = _extract_year(
                 *attributes.visible_text, attributes.apparent_condition, item.rationale
