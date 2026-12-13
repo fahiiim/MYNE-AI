@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     llm_fallback_enabled: bool = True
     llm_timeout_seconds: float = Field(default=90.0, gt=0)
     openai_api_key: SecretStr | None = None
-    openai_model: str = "gpt-5-mini"
+    openai_model: str = "gpt-5.4-mini"
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-2.5-flash"
 

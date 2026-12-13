@@ -2,13 +2,14 @@ from typing import Any
 
 from myne.core.errors import UpstreamServiceError
 from myne.core.http import HttpClient
+from myne.domain.market import is_excluded_merchant, merchant_url
 from myne.domain.models import Money
 from myne.domain.money import money_from
-from myne.integrations.types import LensMatch, MarketListing
+from myne.integrations.types import LensMatch
 
 
 class SerpApiClient:
-    """SerpApi engines used by MYNE: image upload + Google Lens, Google Shopping, eBay."""
+    """SerpApi engines used by MYNE: image upload and Google Lens."""
 
     _BASE_URL = "https://serpapi.com"
     _SERVICE = "serpapi"
@@ -60,57 +61,21 @@ class SerpApiClient:
         if query:
             params["q"] = query
         payload = await self._search("google_lens", params)
-        return [
-            LensMatch(
-                title=item["title"],
-                url=item.get("link"),
-                source=item.get("source"),
-                thumbnail_url=item.get("thumbnail"),
-                price=self._lens_price(item.get("price")),
-            )
-            for item in payload.get("visual_matches", [])
-            if item.get("title")
-        ]
-
-    async def google_shopping(self, query: str) -> list[MarketListing]:
-        payload = await self._search(
-            "google_shopping", {"q": query, "gl": self._country, "hl": self._language}
-        )
-        return [
-            MarketListing(
-                title=item["title"],
-                url=item.get("product_link") or item.get("link"),
-                seller=item.get("source"),
-                price=money_from(
-                    item.get("price"), item.get("extracted_price"), default_currency=self._currency
-                ),
-                condition_hint=item.get("second_hand_condition"),
-            )
-            for item in payload.get("shopping_results", [])
-            if item.get("title")
-        ]
-
-    async def ebay(self, query: str, *, page_size: int = 50) -> list[MarketListing]:
-        payload = await self._search("ebay", {"_nkw": query, "_ipg": page_size})
-        listings: list[MarketListing] = []
-        for item in payload.get("organic_results", []):
-            if not item.get("title"):
+        matches: list[LensMatch] = []
+        for item in payload.get("visual_matches", []):
+            url = merchant_url(item.get("link"))
+            if not item.get("title") or is_excluded_merchant(seller=item.get("source"), url=url):
                 continue
-            price: dict[str, Any] = item.get("price") or {}
-            price = price.get("from", price)
-            seller = item.get("seller") or {}
-            listings.append(
-                MarketListing(
+            matches.append(
+                LensMatch(
                     title=item["title"],
-                    url=item.get("link"),
-                    seller=f"eBay - {seller['username']}" if seller.get("username") else "eBay",
-                    price=money_from(
-                        price.get("raw"), price.get("extracted"), default_currency=self._currency
-                    ),
-                    condition_hint=item.get("condition"),
+                    url=url,
+                    source=item.get("source"),
+                    thumbnail_url=item.get("thumbnail"),
+                    price=self._lens_price(item.get("price")),
                 )
             )
-        return listings
+        return matches
 
     def _lens_price(self, price: dict[str, Any] | None) -> Money | None:
         if not price:
