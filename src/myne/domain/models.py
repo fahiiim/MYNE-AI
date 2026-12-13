@@ -11,9 +11,11 @@ from pydantic import (
     PlainSerializer,
     StringConstraints,
     field_serializer,
+    field_validator,
     model_validator,
 )
 
+from myne.domain.materials import normalize_hardware, normalize_material
 from myne.domain.text import dedupe_words, normalize_text
 
 Amount = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="json")]
@@ -84,6 +86,16 @@ class BagAttributes(BaseModel):
     visible_text: list[str]
     confidence: float
 
+    @field_validator("material", mode="before")
+    @classmethod
+    def _normalize_material(cls, value: str | None) -> str | None:
+        return normalize_material(value)
+
+    @field_validator("hardware", mode="before")
+    @classmethod
+    def _normalize_hardware(cls, value: str | None) -> str | None:
+        return normalize_hardware(value)
+
 
 class BagIdentity(BaseModel):
     model_config = ConfigDict(frozen=True, str_strip_whitespace=True)
@@ -96,6 +108,16 @@ class BagIdentity(BaseModel):
     hardware: OptionalLabel = None
     construction: OptionalLabel = None
     variant: OptionalLabel = None
+
+    @field_validator("material", mode="before")
+    @classmethod
+    def _normalize_material(cls, value: str | None) -> str | None:
+        return normalize_material(value)
+
+    @field_validator("hardware", mode="before")
+    @classmethod
+    def _normalize_hardware(cls, value: str | None) -> str | None:
+        return normalize_hardware(value)
 
     @property
     def display_name(self) -> str:
@@ -178,6 +200,16 @@ class BagCandidate(BaseModel):
     )
     rationale: str = ""
     evidence: list[Evidence] = Field(default_factory=list)
+
+    @field_validator("detected_leathers", mode="before")
+    @classmethod
+    def _normalize_detected_material(cls, value: str | None) -> str | None:
+        return normalize_material(value)
+
+    @field_validator("detected_hardware", mode="before")
+    @classmethod
+    def _normalize_detected_hardware(cls, value: str | None) -> str | None:
+        return normalize_hardware(value)
 
     def __getattr__(self, name: str) -> Any:
         mapping = {
@@ -397,6 +429,16 @@ class AnalysisInput(BaseModel):
     extra: dict[str, Any] = Field(
         default_factory=dict, description="Unrecognized fields, keyed by their original path."
     )
+
+    @field_validator("leather", mode="before")
+    @classmethod
+    def _normalize_material(cls, value: str | None) -> str | None:
+        return normalize_material(value)
+
+    @field_validator("hardware", mode="before")
+    @classmethod
+    def _normalize_hardware(cls, value: str | None) -> str | None:
+        return normalize_hardware(value)
 
     @property
     def has_bag_details(self) -> bool:
