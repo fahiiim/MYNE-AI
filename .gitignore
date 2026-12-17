@@ -15,5 +15,9 @@ build/
 htmlcov/
 
 .idea/
-config.bat
 node_modules
+
+# restored: rules the malware removed
+.env
+.env.*
+.vscode/
